@@ -53,6 +53,24 @@ async def _ask(kind: str, resource: str, message: str, user: str, state: dict, t
     return await asyncio.wait_for(go(), timeout)
 
 
+_warmed = {}
+
+
+async def keep_warm(*kinds):
+    """Agent Runtime scales to zero and a cold start takes 14 to 20 s, so wake it when a session or the owner view opens."""
+    async def one(kind, res):
+        if not res or time.monotonic() - _warmed.get(kind, -1e9) < 300:
+            return
+        _warmed[kind] = time.monotonic()
+        try:
+            app = await asyncio.to_thread(_get_remote, res)
+            await app.async_create_session(user_id="warm")
+        except Exception as e:
+            log.warning("warming %s: %s", kind, str(e)[:120])
+    res = {"deal_verifier": cfg.verifier_agent, "approver": cfg.approver_agent, "ledger_agent": cfg.ledger_agent}
+    await asyncio.gather(*(one(k, res[k]) for k in kinds))
+
+
 async def verify(transcript: str, proposed: dict) -> dict:
     """Independent extraction, then a plain comparison in code. The agent never sees the proposed numbers, so it cannot just agree."""
     t0 = time.monotonic()
@@ -83,4 +101,4 @@ async def compose_approval(facts: dict) -> str:
 
 async def ask_ledger(business_id: str, user_id: str, question: str, language: str) -> str:
     # business_id travels in session state, set here by the server: the model cannot choose whose books it reads.
-    return await _ask("ledger_agent", cfg.ledger_agent, question, user_id, {"business_id": business_id, "language": language}, 45)
+    return await _ask("ledger_agent", cfg.ledger_agent, question, user_id, {"business_id": business_id, "language": language}, 100)

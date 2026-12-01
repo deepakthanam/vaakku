@@ -488,4 +488,5 @@ async def main():
         pathlib.Path(a.json).write_text(json.dumps(results, ensure_ascii=False, indent=1), "utf-8")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

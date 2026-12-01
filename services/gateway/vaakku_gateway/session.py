@@ -133,6 +133,7 @@ class DealSession:
             self.last_activity = time.monotonic()
 
     async def _begin(self):
+        self.spawn(agents_client.keep_warm("deal_verifier", "approver"))
         infra.publish("session.started", session_id=self.id, mode=self.mode,
                       languages=f"{self.seller['language']}-{self.buyer['language']}")
         self.doc.update(state=self.m.state.value, mode=self.mode, seller=self._pub(self.seller), buyer=self._pub(self.buyer),

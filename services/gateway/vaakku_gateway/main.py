@@ -129,6 +129,9 @@ async def health():
     return {"ok": await infra.pool.fetchval("select 1") == 1, "sessions": len(SESSIONS)}
 
 
+WARMING: set = set()
+
+
 @app.get("/api/me")
 async def me(u=Depends(user)):
     rows = await infra.pool.fetch("select b.id,b.name,m.role from memberships m join businesses b on b.id=m.business_id where m.user_id=$1 order by b.name", u["id"])
@@ -137,6 +140,9 @@ async def me(u=Depends(user)):
             await share_business(r["id"])
         except Exception as e:
             log.warning("share failed: %s", e)
+    if any(r["role"] == "owner" for r in rows):
+        WARMING.add(t := asyncio.create_task(agents_client.keep_warm("ledger_agent")))
+        t.add_done_callback(WARMING.discard)
     return {"user": {"id": u["id"], "display_name": u["display_name"], "language": u["language"]}, "businesses": [dict(r) for r in rows]}
 
 

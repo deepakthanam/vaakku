@@ -158,9 +158,12 @@ async def main():
         clip = await c.get(v["confirmations"][0]["clip_url"]) if v["confirmations"][0]["clip_url"] else None
         report("two clips, playable from a signed URL", len(v["confirmations"]) == 2 and clip is not None and clip.status_code == 200 and clip.content[:4] == b"RIFF", clip and clip.status_code)
         report("outsider cannot read the deal", (await c.get(f"{GW}/api/deals/{did}?business_id={I}a1", headers=X)).status_code == 403)
-        a = await c.post(f"{GW}/api/ledger/ask", headers=H, json={"business_id": I + "a1", "question": "How much does Ravi Traders owe me?", "language": "en"}, timeout=70)
-        report("ledger agent on Agent Runtime answers from the books", a.status_code == 200 and "6,100" in a.json().get("answer", ""), a.text[:200])
-        await ws.send(json.dumps({"type": "end_session"}))
+        a = await c.post(f"{GW}/api/ledger/ask", headers=H, json={"business_id": I + "a1", "question": "How much does Ravi Traders owe me?", "language": "en"}, timeout=110)
+        report("ledger agent on Agent Runtime answers from the books", a.status_code == 200 and "6100" in a.json().get("answer", "").replace(",", ""), a.text[:200])
+        try:
+            await ws.send(json.dumps({"type": "end_session"}))
+        except websockets.ConnectionClosed:
+            pass   # the server already closed after the post-commit silence
         await asyncio.sleep(5)
         for x in tasks:
             x.cancel()
