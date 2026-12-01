@@ -57,6 +57,7 @@ class DealSession:
         self.may_speak_until = 0.0                        # a reason to speak during the negotiation lasts this long
         self.muted = False
         self.nudged_for = None
+        self.transcript_n = self.terms_mark = 0           # pieces heard so far; how many when the terms last changed
         self.asked_for = None
         self.version_at = 0.0                             # when the current version was made
         self.confirmed_at: dict[str, float] = {}
@@ -156,12 +157,11 @@ class DealSession:
             await asyncio.sleep(1)
             now = time.monotonic()
             quiet = now - max([self.last_activity] + [c.last_speech for c in self.ch.values()])
-            if (self.m.state in (S.CHECKED, S.NEEDS_APPROVAL) and not self.settled and quiet > 6 and self.nudged_for != self.m.version
+            spoke = max(c.last_speech for c in self.ch.values())
+            if (self.m.state in (S.CHECKED, S.NEEDS_APPROVAL) and not self.settled and now - spoke > 2.5 and self.nudged_for != spoke
                     and not self.agent_audible):
-                self.nudged_for = self.m.version
-                await self.live.say("[Both have been quiet for a while. If one of them accepted the other's last offer, call propose_deal with "
-                                    "accepted_by first, before saying anything. Judge by the words, not the voice: 'theek hai' or 'sammatham' after an offer "
-                                    "is acceptance. If nobody accepted, do nothing and say nothing.]")
+                self.nudged_for = spoke
+                self.spawn(self._judge())
             if (self.m.state == S.NEEDS_APPROVAL and self.settled and not self.approval_future and quiet > 3
                     and not self.agent_audible and self.asked_for != self.m.version):
                 self.asked_for = self.m.version
@@ -355,6 +355,7 @@ class DealSession:
         self.note(kind, text)
         if kind == "in":
             self.transcript.append(text)
+            self.transcript_n += 1
             if self.mode == "counter":
                 self._caption("room", "both", "", text)
         else:
@@ -506,6 +507,7 @@ class DealSession:
         fresh = m.propose(new, low)
         if fresh:
             self._new_version_clock()
+            self.terms_mark = self.transcript_n
             self.confirm_failures = {"seller": 0, "buyer": 0}
             if changed_from in (S.READ_BACK, S.CONFIRMING):
                 self._exception("correction")
@@ -516,7 +518,8 @@ class DealSession:
         # After a first read-back, a correction goes straight to a new read-back; nobody should have to agree aloud twice before it.
         # An acceptance changes nothing: one that arrives with new terms is an offer or a counter-offer. This does not rest on the
         # model's idea of who is speaking, which one microphone makes unreliable.
-        self.settled = (accepted_by in ("seller", "buyer") and not fresh) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
+        # And a word of acceptance must really have been heard; otherwise the verifier decides once they go quiet.
+        self.settled = (accepted_by in ("seller", "buyer") and not fresh and self._acceptance_heard()) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
         if m.terms.complete:
             await self._save_and_check(fresh)
             if fresh:
@@ -566,6 +569,23 @@ class DealSession:
         With upto, only turns up to that one: an answer must come after the read-back, not before it."""
         since = max([self.version_at] + [at for p, at in self.confirmed_at.items() if p != party])
         return spoken.mentions_total(" ".join(t.text for t in self.turns if t.ended > since and (upto is None or t.n <= upto)), self._total())
+
+    def _acceptance_heard(self) -> bool:
+        """In what was transcribed since the latest terms were set."""
+        return spoken.sounds_like_acceptance("".join(list(self.transcript)[self.terms_mark - self.transcript_n:] if self.transcript_n > self.terms_mark else []))
+
+    async def _judge(self):
+        """They have gone quiet with complete terms: ask the verifier whether they agreed, in case the Live model missed it."""
+        v, t = self.m.version, self.m.terms
+        got = await agents_client.verify("\n".join(self.transcript), {
+            "item": t.item_name, "quantity": float(t.quantity), "unit": t.unit, "rate_inr": t.rate_paise / 100,
+            "due_date": t.due_date.isoformat(), "today": today_ist().isoformat()})
+        self.doc.action(tool="deal_verifier", status="ok", latency_ms=got["ms"], summary="agreed" if got.get("agreed") else "not agreed yet",
+                        at=dt.datetime.now(dt.timezone.utc))
+        self.note("judge", str(got))
+        if v == self.m.version and not self.settled and got.get("agreed") and self.m.state in (S.CHECKED, S.NEEDS_APPROVAL):
+            self.settled = True
+            await self.live.say(f"[Both have agreed. {self._next_step()}]")
 
     def _new_version_clock(self):
         self.version_at, self.confirmed_at = time.monotonic(), {}

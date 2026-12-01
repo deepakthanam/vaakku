@@ -103,6 +103,7 @@ class Rig:
     async def agreed(self, **kw):
         await self.opted_in()
         await self.call("propose_deal", **{**OFFER, **kw, "accepted_by": "nobody"})
+        await self.s.on_transcript("in", "theek hai, pakka")
         return await self.call("propose_deal", **{**OFFER, **kw})
 
     async def yes(self, p, v=None):
@@ -252,6 +253,10 @@ async def test_offer_alone_gets_no_words_and_no_voice(r):
     assert "2100" not in x["next_step"] and r.s.live.sent[-1][2] == "SILENT"
     n = len(r.s.turns); await r.agent("Shall I record it?")
     assert len(r.s.turns) == n                                         # muted
+    await r.s.on_transcript("in", "nalla saadhanamaa, innale vanna fresh ulli")
+    x = await r.call("propose_deal", **OFFER)                              # praise is not acceptance
+    assert "2100" not in x["next_step"]
+    await r.s.on_transcript("in", "theek hai")
     x = await r.call("propose_deal", **{**OFFER, "quantity": 60})          # "accepted" in the same breath as new terms
     assert "2100" not in x["next_step"]
 

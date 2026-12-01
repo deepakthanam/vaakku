@@ -75,7 +75,8 @@ async def independent_ear(path):
     err = None
     for k in range(8):
         try:
-            r = await genai_client(cfg.text_location).aio.models.generate_content(model=cfg.text_model, contents=[
+            c = genai_client(cfg.text_location)   # keep a reference: a collected client closes its connection
+            r = await c.aio.models.generate_content(model=cfg.text_model, contents=[
                 t.Part.from_bytes(data=pathlib.Path(path).read_bytes(), mime_type="audio/wav"),
                 "List every utterance in this recording in order. language: the language of the grammar, not of loan words, names or numbers. "
                 "kind: read_back states a deal's item, quantity, rate and total and asks for agreement. Give quantity, rate and total in rupees "

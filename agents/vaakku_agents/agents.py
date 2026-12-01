@@ -21,6 +21,8 @@ def _model():
 
 
 class Extracted(BaseModel):
+    agreed: bool = Field(description="true only if one trader accepted the other's last offer and nobody is still bargaining. A single "
+                                     "person stating terms, or praising goods, is not agreement")
     item: Optional[str] = None
     quantity: Optional[float] = Field(None, description="dedh=1.5, dhai=2.5, sava=1.25; null if not stated or not clear")
     unit: Optional[str] = None

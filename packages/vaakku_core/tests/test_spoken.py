@@ -21,3 +21,12 @@ def test_read_back_has_every_number(c):
                                   ("total 2,400", False), ("12,100", False), ("21000", False), ("2100.50", False), ("okay?", False)])
 def test_mentions_total(t, ok):
     assert spoken.mentions_total(t, 210000) is ok
+
+
+@pytest.mark.parametrize("t,ok", [
+    ("ठीक है, 50 किलो। पैसा शुक्रवार को।", True), ("चलो ठीक है, 42 पक्का", True), ("theek hai, pachaas kilo", True), ("ശരി, പതിനഞ്ച് കിലോ മതി", True),
+    ("സമ്മതിച്ചു", True), ("okay done", True), ("ঠিক है।", True), ("சரி", True), ("नहीं नहीं, ठीक है", True),
+    ("നല്ല സാധനമാ, ഇന്നലെ വന്ന fresh ഉള്ളിയാ", False), ("പേയ്മെന്റ് ഫ്രൈഡേ മതി", False), ("Payment Friday mathi", False), ("50 kilo ulli, 42 roopa", False),
+    ("बयालीस ज़्यादा है भैया, चालीस में नहीं होगा क्या?", False), ("ഇല്ല, 42 തന്നെ", False), ("haan haan, nahi", False), ("", False)])
+def test_acceptance_words(t, ok):
+    assert spoken.sounds_like_acceptance(t) is ok

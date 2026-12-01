@@ -16,7 +16,8 @@ MUTANTS = [
     ("answers expire", SESSION, "if s[1] > now - 10]", "]"),
     ("noise marks amounts", SESSION, "            low |= heard\n", ""),
     ("enforced silence", SESSION, "and not self._may_speak():", "and False:"),
-    ("acceptance with new terms", SESSION, "and not fresh) or (", ") or ("),
+    # Removing "not fresh" alone is an equivalent mutant: new terms reset terms_mark, so no acceptance can have been heard since.
+    ("acceptance must be heard", SESSION, "and not fresh and self._acceptance_heard()", "and not fresh"),
     ("tap only after failures", SESSION, "if self.confirm_failures.get(party, 0) < 2:", "if False:"),
     ("undo needs speech", SESSION, "        if not any(c.speech_between(", "        if False and any(c.speech_between("),
     ("stale version", CORE, "if version != self.version:", "if False:"),

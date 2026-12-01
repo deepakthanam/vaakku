@@ -69,7 +69,7 @@ async def verify(transcript: str, proposed: dict) -> dict:
         bad.append("rate")
     if x.get("due_date") and x["due_date"] != proposed["due_date"]:
         bad.append("due_date")
-    return {"disagrees": bad, "ms": int((time.monotonic() - t0) * 1000)}
+    return {"agreed": bool(x.get("agreed")), "disagrees": bad, "ms": int((time.monotonic() - t0) * 1000)}
 
 
 async def compose_approval(facts: dict) -> str:

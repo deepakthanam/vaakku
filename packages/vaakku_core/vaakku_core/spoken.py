@@ -3,6 +3,7 @@
 The read-back is the moment a person agrees to, so its words and numbers come from the record, not from the model.
 Native speakers should review these strings before real use.
 """
+import re
 from datetime import date
 
 from .money import fmt_qty, rupees
@@ -73,7 +74,20 @@ _INDIC = {ord(ch): str(i) for s in ("०१२३४५६७८९", "൦൧൨
 
 def mentions_total(text: str, total_paise: int) -> bool:
     """Did this transcript of agent speech contain the total? Whole number only: 12,100 does not contain 2,100."""
-    import re
     t = re.sub(r"(?<=\d)[,\s](?=\d)", "", text.translate(_INDIC))
     want = re.escape(rupees(total_paise).replace(",", ""))
     return re.search(rf"(?<![\d.]){want}(?!\.?\d)", t) is not None
+
+
+_ACCEPT = re.compile("|".join([
+    r"\b(?:ok|okay|okey|done|deal|agreed|fine|yes|final|th[ei]+k|thik|teek|pakka|chalo|haa?n|manzoor|manjoor|sahi|sammatham|sammatam|shari|seri|sheri|sari|aayikkotte|aakatte|sammadham)\b",
+    "ठीक", "पक्का", "चलो", "हाँ", "हां", "मंज़ूर", "मंजूर", "सही", "ओके", "डन", "സമ്മത", "ശരി", "ആയിക്കോട്ടെ", "ആകട്ടെ", "ഓക്കെ", "ഓക്കേ", "അതെ", "സെറ്റ്",
+    "சரி", "சம்மத", "ஓகே", "ஆமா", "ठिक", "ঠিক", "ఠీక్"]), re.I)
+_REFUSE = re.compile(r"\b(?:nahi|nahin|no|illa|venda|vendam|illai)\b|नहीं|ഇല്ല|വേണ്ട|இல்லை|வேண்டாம்", re.I)
+
+
+def sounds_like_acceptance(text: str) -> bool:
+    """Was a word of acceptance heard, and is the last of these words not a refusal? Any script the transcriber may use."""
+    a = [m.end() for m in _ACCEPT.finditer(text)]
+    n = [m.end() for m in _REFUSE.finditer(text)]
+    return bool(a) and (not n or max(a) > max(n))
