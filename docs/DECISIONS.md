@@ -42,3 +42,30 @@ Checked 1 December 2026 against the docs and the installed SDKs (google-genai 2.
 - A new project `vaakku-f52264` in its own budget (8,900 INR, alerts at 25, 50 and 80 percent, roughly $25, $50 and $80). gcloud's default project is never changed.
 - Docker Desktop on the build machine cannot start (WSL `HCS_E_CONNECTION_TIMEOUT`). Tests run on a native throwaway PostgreSQL 18 cluster on port
   55432; Cloud SQL runs PostgreSQL 17. `docker-compose.yml` has not been run.
+
+## Found by running it
+
+| Finding | What changed |
+|---|---|
+| The live model recorded an opt-in before anyone had spoken | Opt-ins are attributed like confirmations |
+| The live model counted the seller's "he said yes, record it" as the buyer's yes | Independent clip judge; the yes row exists only after its verdict, and commit waits for both |
+| Speech before a read-back could count as the answer to it (found by mutation testing) | The answer must follow the turn that spoke the total |
+| Read-back was in Hinglish for both people | The server writes each read-back in that person's language |
+| "2,100" was heard as 21 in Malayalam | No digit grouping in spoken text |
+| The model spoke after a one-sided offer, and took praise as acceptance | Unsolicited speech is muted; acceptance must be heard |
+| One microphone: the model mislabels speakers | Seller is always asked first; the rule does not rest on the model's label |
+| Input transcription drops whole utterances | The words the model quotes are a second record |
+| `google.auth.default()` runs the gcloud CLI on each Live connect with user credentials | Credentials loaded once and passed in |
+| Agent Runtime cold start is 14 to 20 s | Agents are woken when a session or the owner view opens |
+| `vertexai.agent_engines` is absent in google-cloud-agentplatform 2.10 | `agentplatform.frameworks.AdkApp` and `client.runtimes` |
+| gcloud-created SQL users belong to `cloudsqlsuperuser` | Revoked in `infra/cloud_db.py` |
+| `request_approval` | The held response is kept, with a note by `send_client_content` if the call was cancelled, and the gateway asks if the model forgets |
+
+## Known issues
+
+1. REST calls wait on Firestore, so they hang for up to 60 s when Firestore is unreachable.
+2. If the model misses an agreement and the verifier also times out (15 s), the deal waits until someone speaks again. Nothing is written.
+3. Undo by voice and tap confirmations are not checked by the clip judge.
+4. `BUYER_UID` and live sessions are lost if the gateway restarts; an open deal must be started again.
+5. Release lint is disabled below JDK 21, and the release APK built so far has placeholder settings and the debug key.
+6. App Check is not enforced (`APP_CHECK_ENFORCE=0`); no reCAPTCHA or Play Integrity setup exists.
