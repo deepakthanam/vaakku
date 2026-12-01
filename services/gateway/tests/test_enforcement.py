@@ -321,3 +321,16 @@ async def test_commit_waits_for_the_verdicts(r):
     await r.agreed(); verdicts("x", "nobody", 1.0)
     await r.yes("seller"); await r.yes("buyer")
     assert (await r.call("commit_deal", deal_version=1))["committed"] and await r.written() == 2
+
+
+@rig()
+async def test_first_answer_is_never_the_buyers(r):
+    await r.agent(); await r.speak()
+    assert (await r.call("record_opt_in", party="buyer", answer="yes"))["code"] == "seller_first"
+    assert not (await r.call("record_opt_in", party="seller", answer="yes")).get("refused")   # the same answer, rightly labelled
+    await r.answer("x"); await r.call("record_opt_in", party="buyer", answer="yes")
+    await r.call("propose_deal", **{**OFFER, "accepted_by": "nobody"})
+    await r.call("propose_deal", **{**OFFER, "source_utterance": "theek hai"})                # quoted, though not transcribed
+    assert r.s.settled
+    await r.answer("x")
+    assert (await r.call("record_confirmation", party="buyer", deal_version=1, answer="yes"))["code"] == "seller_first"

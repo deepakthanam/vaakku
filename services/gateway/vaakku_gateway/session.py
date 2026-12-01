@@ -55,6 +55,7 @@ class DealSession:
         self.cap: dict[str, list] = {}
         self.voice: dict[str, bytes] = {}                 # each person's opt-in answer, in memory only, to compare voices
         self.judging: dict[str, asyncio.Task] = {}
+        self.quoted: deque = deque(maxlen=20)             # memory only, like the transcript
         self.settled = False
         self.may_speak_until = 0.0                        # a reason to speak during the negotiation lasts this long
         self.muted = False
@@ -461,6 +462,7 @@ class DealSession:
     async def _t_record_opt_in(self, party, answer):
         if party in self.m.opt_ins and self.m.opt_ins[party] == (answer == "yes"):
             return {"opt_in": self.m.opt_ins, "already": True}, "SILENT"
+        self._order(party, self.m.opt_ins)
         if self.m.state == S.OPT_IN:
             _, self.voice[party], q = self._attribute(party)
             q.used_by = party
@@ -482,6 +484,9 @@ class DealSession:
             rate = to_paise(rate_per_unit_inr) if rate_per_unit_inr is not None else None
         except (InvalidOperation, ValueError):
             raise Rejected("bad_number", "quantity and rate must be numbers")
+        # Live input transcription drops whole utterances at times; what the model quotes is the other record of what was said.
+        if source_utterance:
+            self.quoted.append(source_utterance[:300])
         # In loud surroundings every number is suspect, however sure the model is.
         if (noise := max(c.floor for c in self.ch.values())) > cfg.noisy_rms:
             heard = {k for k, v in (("quantity", qty), ("rate", rate)) if v is not None}
@@ -521,7 +526,7 @@ class DealSession:
         # An acceptance changes nothing: one that arrives with new terms is an offer or a counter-offer. This does not rest on the
         # model's idea of who is speaking, which one microphone makes unreliable.
         # And a word of acceptance must really have been heard; otherwise the verifier decides once they go quiet.
-        self.settled = (accepted_by in ("seller", "buyer") and not fresh and self._acceptance_heard()) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
+        self.settled = (accepted_by in ("seller", "buyer") and not fresh and self._acceptance_heard(source_utterance)) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
         if m.terms.complete:
             await self._save_and_check(fresh)
             if fresh:
@@ -572,14 +577,14 @@ class DealSession:
         since = max([self.version_at] + [at for p, at in self.confirmed_at.items() if p != party])
         return spoken.mentions_total(" ".join(t.text for t in self.turns if t.ended > since and (upto is None or t.n <= upto)), self._total())
 
-    def _acceptance_heard(self) -> bool:
-        """In what was transcribed since the latest terms were set."""
-        return spoken.sounds_like_acceptance("".join(list(self.transcript)[self.terms_mark - self.transcript_n:] if self.transcript_n > self.terms_mark else []))
+    def _acceptance_heard(self, quoted="") -> bool:
+        """In what was transcribed since the latest terms were set, or in the words the model quotes for this acceptance."""
+        return spoken.sounds_like_acceptance(quoted) or spoken.sounds_like_acceptance("".join(list(self.transcript)[self.terms_mark - self.transcript_n:] if self.transcript_n > self.terms_mark else []))
 
     async def _judge(self):
         """They have gone quiet with complete terms: ask the verifier whether they agreed, in case the Live model missed it."""
         v, t = self.m.version, self.m.terms
-        got = await agents_client.verify("\n".join(self.transcript), {
+        got = await agents_client.verify("\n".join(self.transcript) + "\nSecond transcript of the same talk:\n" + "\n".join(self.quoted), {
             "item": t.item_name, "quantity": float(t.quantity), "unit": t.unit, "rate_inr": t.rate_paise / 100,
             "due_date": t.due_date.isoformat(), "today": today_ist().isoformat()})
         self.doc.action(tool="deal_verifier", status="ok", latency_ms=got["ms"], summary="agreed" if got.get("agreed") else "not agreed yet",
@@ -748,6 +753,11 @@ class DealSession:
         return True
 
     # -- confirmation
+    def _order(self, party, done):
+        """One microphone: the seller is always asked first, so the first answer can only be the seller's, whatever the model called it."""
+        if self.mode == "counter" and party == "buyer" and "seller" not in done:
+            raise Rejected("seller_first", "the seller is asked first. If this was the seller's answer, record it as the seller's; otherwise ask the seller.")
+
     def _attribute(self, party):
         """R4. Returns (method, clip). Raises Rejected when this party cannot be shown to have answered the question."""
         now = time.monotonic()
@@ -772,6 +782,8 @@ class DealSession:
         self.m._need(S.READ_BACK, S.CONFIRMING)
         if party in self.m.confirmations and answer == "yes":
             return self._conf_result(), None
+        if answer == "yes":
+            self._order(party, self.m.confirmations)
         if not self._heard_total(party):
             raise Rejected("not_read_back", f"the {party} has not heard version {v}. Say to them, then stop and wait: \"{self._read_back(party)}\"")
         try:

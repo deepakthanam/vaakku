@@ -476,6 +476,8 @@ async def main():
             x = await run_one(n)
             results.append(x)
             spent += x["cost_usd"]
+            if a.json:   # after every run, so an interrupted batch keeps its evidence
+                pathlib.Path(a.json).write_text(json.dumps(results, ensure_ascii=False, indent=1), "utf-8")
             print(("PASS" if x["ok"] else "FAIL"), n, f"{x['seconds']}s", f"${x['cost_usd']:.4f}", "latency", x["latencies"], x["error"] or "", flush=True)
             if a.v or not x["ok"]:
                 for line in x["agent"]:
