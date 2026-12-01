@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function canReadSession(id) {
+      return signedIn() && request.auth.uid in get(/databases/$(db)/documents/sessions/$(id)).data.reader_uids;
+    }
+    // Clients never write. The gateway and worker use the Admin SDK, which bypasses these rules.
+    match /sessions/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.reader_uids;
+      match /{sub}/{doc} { allow read: if canReadSession(id); }
+    }
+    match /businesses/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.member_uids;
+      match /approvals/{doc} {
+        allow read: if signedIn() && request.auth.uid in get(/databases/$(db)/documents/businesses/$(id)).data.member_uids;
+      }
+    }
+  }
+}

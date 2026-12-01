@@ -1,0 +1,49 @@
+name: vaakku
+description: "Vaakku: both sides say yes, both ledgers get written."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  firebase_messaging: ^17.1.0
+  firebase_app_check: ^0.5.2
+  web_socket_channel: ^3.0.3
+  http: ^1.6.0
+  shared_preferences: ^2.5.6
+  share_plus: ^13.3.1
+  record: ^7.2.0
+  just_audio: ^0.10.6
+  web: ^1.1.2
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  fake_async: ^1.3.3
+  stream_channel: ^2.1.4
+
+flutter:
+  assets:
+    - assets/fonts/OFL.txt
+  uses-material-design: true
+  generate: true
+  fonts:
+    - family: NotoSans
+      fonts: [{asset: assets/fonts/NotoSans.ttf}]
+    - family: NotoSansDevanagari
+      fonts: [{asset: assets/fonts/NotoSansDevanagari.ttf}]
+    - family: NotoSansMalayalam
+      fonts: [{asset: assets/fonts/NotoSansMalayalam.ttf}]
+    - family: NotoSansTamil
+      fonts: [{asset: assets/fonts/NotoSansTamil.ttf}]

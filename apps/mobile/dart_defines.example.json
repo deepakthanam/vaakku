@@ -1,0 +1,12 @@
+{
+  "GATEWAY_URL": "https://gateway.example.com",
+  "FIREBASE_API_KEY": "placeholder-api-key",
+  "FIREBASE_PROJECT_ID": "placeholder-project",
+  "FIREBASE_SENDER_ID": "1234567890",
+  "FIREBASE_APP_ID_ANDROID": "1:1234567890:android:0000000000000000000000",
+  "FIREBASE_APP_ID_WEB": "1:1234567890:web:0000000000000000000000",
+  "FIREBASE_AUTH_DOMAIN": "placeholder-project.firebaseapp.com",
+  "FIREBASE_STORAGE_BUCKET": "placeholder-project.firebasestorage.app",
+  "FCM_VAPID_KEY": "",
+  "RECAPTCHA_KEY": ""
+}

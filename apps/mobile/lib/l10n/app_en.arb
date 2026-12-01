@@ -1,0 +1,245 @@
+{
+  "@@locale": "en",
+  "appName": "Vaakku",
+  "tagline": "Say it. Both agree. It's written.",
+  "pickLanguage": "Your language",
+  "phoneNumber": "Phone number",
+  "sendCode": "Send code",
+  "enterCode": "Enter the code sent to {phone}",
+  "@enterCode": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "smsCode": "6-digit code",
+  "signIn": "Sign in",
+  "changeNumber": "Change number",
+  "signOut": "Sign out",
+  "badPhone": "Enter a 10-digit mobile number",
+  "badCode": "That code is wrong or too old. Check it or send a new one.",
+  "tooMany": "Too many tries. Wait a while and try again.",
+  "offline": "Can't reach Vaakku. Check your internet and try again.",
+  "failed": "That didn't work: {reason}",
+  "@failed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "tryAgain": "Try again",
+  "counterMode": "Counter deal",
+  "counterModeHint": "Both of you at this phone",
+  "callMode": "Call deal",
+  "callModeHint": "They join from their own phone",
+  "joinWithCode": "Join with a code",
+  "joinCode": "Join code",
+  "join": "Join",
+  "recentDeals": "Recent deals",
+  "noDeals": "No deals yet. Start one and it will show here.",
+  "ownerView": "Owner view",
+  "noBusiness": "This number is not linked to a shop yet. You can still join a deal with a code.",
+  "whoIsBuying": "Who is buying?",
+  "newBuyer": "Someone new",
+  "buyerName": "Buyer's name",
+  "buyerPhone": "Buyer's phone",
+  "needName": "Enter the buyer's name",
+  "youSpeak": "You speak",
+  "theySpeak": "They speak",
+  "startDeal": "Start the deal",
+  "startCall": "Start the call",
+  "shareCode": "Tell them this code, or send the link",
+  "shareLink": "Send the link",
+  "goToCall": "Go to the call",
+  "shareText": "Join my deal on Vaakku: {link}",
+  "@shareText": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "silentUntil": "Silent until the terms settle",
+  "stOptIn": "First, both say yes to listening",
+  "stListening": "Listening",
+  "stProposed": "Checking the deal",
+  "stChecked": "Deal is fine. About to read it back.",
+  "stNeedsApproval": "Waiting for the owner",
+  "stApproved": "Owner said yes",
+  "stRejected": "Owner said no. Change the deal or stop.",
+  "stReadBack": "Listen to the deal",
+  "stConfirming": "Say yes if it is right",
+  "stCommitted": "Written in both books",
+  "stReversed": "Deal undone in both books",
+  "stAbandoned": "Stopped. Nothing was written.",
+  "agentTalking": "Vaakku is speaking",
+  "item": "Item",
+  "quantity": "Quantity",
+  "rate": "Rate",
+  "total": "Total",
+  "due": "Pay by",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "inDays": "in {n} days",
+  "@inDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notSure": "Not sure",
+  "notYet": "Not said yet",
+  "perUnit": "per {unit}",
+  "@perUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "seller": "Seller",
+  "buyer": "Buyer",
+  "you": "You",
+  "saidYes": "Said yes",
+  "waitingYes": "Waiting",
+  "sayYes": "Say “{word}”",
+  "@sayYes": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "tapInstead": "Couldn't hear {name}. Tap instead.",
+  "@tapInstead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "yes": "Yes",
+  "no": "No",
+  "changeSomething": "Change something",
+  "end": "End",
+  "endAsk": "Stop now? Nothing is written yet.",
+  "keepGoing": "Keep going",
+  "done": "Done",
+  "receipt": "Receipt",
+  "reconnecting": "Line dropped. Joining again…",
+  "connecting": "Joining…",
+  "refused": "You can't join this deal. Ask for a new code.",
+  "micDenied": "Vaakku needs the microphone. Allow it in settings, then try again.",
+  "micFailed": "The microphone did not start.",
+  "speaker": "Loudspeaker",
+  "hears": "{name} hears {language}",
+  "@hears": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "bothLanguages": "Understands {a} and {b}",
+  "@bothLanguages": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "captionEmpty": "What they say shows here in your language.",
+  "dealToConfirm": "The deal",
+  "guestTitle": "You're invited to a deal",
+  "aiNotice": "An AI listens to this call. It changes the talk into your language, reads the deal back and writes it down only if you both say yes. Your voice saying yes is kept as proof.",
+  "allowMic": "Allow microphone and join",
+  "badLink": "This link is no longer good. Ask for a new one.",
+  "badJoinCode": "No deal with that code. Check it and try again.",
+  "overLimit": "{party} would reach {amount} against a {limit} limit",
+  "@overLimit": {
+    "placeholders": {
+      "party": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "sellTo": "{quantity} {item} for {total}",
+  "@sellTo": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "approve": "Approve",
+  "reject": "Reject",
+  "statusPending": "Waiting for you",
+  "statusApproved": "Approved",
+  "statusRejected": "Rejected",
+  "statusTimeout": "Too late to answer",
+  "noApprovals": "Nothing to approve",
+  "responseTime": "Voice response time",
+  "liveActions": "What Vaakku is doing",
+  "noActions": "No deal running. Steps show here as they happen.",
+  "actRunning": "Running",
+  "actOk": "Done",
+  "actRefused": "Refused",
+  "actError": "Failed",
+  "askLedger": "Ask your books",
+  "askHint": "How much does Ravi owe me?",
+  "ask": "Ask",
+  "confirmations": "Who said yes",
+  "playClip": "Play",
+  "stopClip": "Stop",
+  "noClip": "No recording",
+  "byTap": "Tapped on screen",
+  "byVoice": "Said aloud",
+  "yourBook": "In your books",
+  "debit": "Debit",
+  "credit": "Credit",
+  "undo": "Undo this deal",
+  "undoAsk": "This cancels the deal in both books. Why?",
+  "undoReason": "Reason",
+  "undoYes": "Yes, undo it",
+  "undoNo": "Keep the deal",
+  "open": "Open",
+  "unitKg": "kg",
+  "unitGram": "gram",
+  "unitQuintal": "quintal",
+  "unitTonne": "tonne",
+  "unitMann": "mann",
+  "unitPiece": "piece",
+  "unitDozen": "dozen",
+  "unitLitre": "litre",
+  "unitBox": "box",
+  "unitBag": "bag",
+  "youHear": "You hear {language}",
+  "@youHear": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  }
+}

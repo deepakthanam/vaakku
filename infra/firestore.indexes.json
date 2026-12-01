@@ -1,0 +1,4 @@
+{"indexes": [
+  {"collectionGroup": "captions", "queryScope": "COLLECTION", "fields": [{"fieldPath": "for", "order": "ASCENDING"}, {"fieldPath": "n", "order": "DESCENDING"}]},
+  {"collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [{"fieldPath": "reader_uids", "arrayConfig": "CONTAINS"}, {"fieldPath": "updated_at", "order": "DESCENDING"}]}
+], "fieldOverrides": []}

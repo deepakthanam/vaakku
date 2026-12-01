@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent: creates every cloud resource Vaakku needs. Passes --project explicitly; never changes gcloud config.
 set -uo pipefail
-export MSYS_NO_PATHCONV=1
+FAILED=0; trap 'FAILED=$((FAILED+1)); echo "FAILED line $LINENO: $BASH_COMMAND" >&2' ERR; set -E
 : "${GCP_PROJECT_ID:?}"; P="$GCP_PROJECT_ID"; R="${GCP_REGION:-asia-south1}"
 NUM=$(gcloud projects describe "$P" --format='value(projectNumber)')
 g() { gcloud --project="$P" --quiet "$@"; }
@@ -49,4 +49,5 @@ echo "== cloud sql (slow the first time)"
 have g sql instances describe vaakku-db || g sql instances create vaakku-db --database-version=POSTGRES_17 --edition=enterprise --tier=db-f1-micro --region="$R" --storage-size=10 --storage-type=HDD --no-backup --no-storage-auto-increase
 have g sql databases describe vaakku --instance=vaakku-db || g sql databases create vaakku --instance=vaakku-db
 for u in app ro; do g sql users create "vaakku_$u" --instance=vaakku-db --password="$(g secrets versions access latest --secret=db-$u-password)" >/dev/null 2>&1 && echo "  user vaakku_$u"; done
-echo "== done"
+trap - ERR
+echo "== done, failed commands: $FAILED (a probe for a missing resource is not counted)"; [ "$FAILED" = 0 ]

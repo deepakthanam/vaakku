@@ -1,0 +1,8 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - lib/l10n/*.dart # generated; imports the deprecated framework delegates we do not use
+    - build/**
+    - android/**
+    - web/**

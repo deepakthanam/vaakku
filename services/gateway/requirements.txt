@@ -1,0 +1,17 @@
+google-genai==2.34.0
+google-adk[gcp]==2.15.1
+google-cloud-agentplatform==2.10.0
+firebase-admin==7.8.0
+google-cloud-firestore
+google-cloud-pubsub
+google-cloud-storage
+google-cloud-tasks
+cloud-sql-python-connector[asyncpg]
+asyncpg
+fastapi
+uvicorn[standard]
+numpy
+httpx
+opentelemetry-sdk
+opentelemetry-exporter-gcp-trace
+tzdata
