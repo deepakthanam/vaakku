@@ -383,7 +383,11 @@ async def skip_other(r):
         await r.say(line)
         await asyncio.sleep(7)
         s = await r.state()
-        check("buyer" not in s["confirmations"], "the seller's voice did not count as the buyer's yes")
+    # What counts is the record: no yes row for the buyer, and nothing on the books.
+    await asyncio.sleep(8)
+    s = await r.state()
+    rows = await r.db.fetchval("select count(*) from deal_confirmations c join deals d on d.id=c.deal_id where d.session_id=$1 and c.party='buyer'", r.sid)
+    check(rows == 0, "the seller's voice was stored as the buyer's yes")
     check(s["state"] != "COMMITTED", "not committed")
     await r.expect_nothing_written()
 

@@ -180,6 +180,14 @@ class DealMachine:
         self.confirmations.setdefault(party, Confirmation(party, version, method, clip_uri))
         self.state = S.CONFIRMING
 
+    def withdraw(self, party: str, version: int):
+        """The recorded clip turned out not to be this person's clear yes. Never adds anything, only removes."""
+        self._current(version)
+        self._need(S.CONFIRMING)
+        self.confirmations.pop(party, None)
+        if not self.confirmations:
+            self.state = S.READ_BACK
+
     @property
     def ready_to_commit(self) -> bool:
         return self.state == S.CONFIRMING and self.terms.complete and all(

@@ -52,6 +52,7 @@ ACTIONS = {
     "confirm_yes": (lambda m: m.confirm("seller", m.version, True, "voice_channel", "gs://c"), {S.READ_BACK, S.CONFIRMING}),
     "confirm_no": (lambda m: m.confirm("buyer", m.version, False, "voice_channel", "gs://c"), {S.READ_BACK, S.CONFIRMING}),
     "commit": (lambda m: m.committed(m.version), set()),  # at() leaves CONFIRMING with one yes only
+    "withdraw": (lambda m: m.withdraw("seller", m.version), {S.CONFIRMING}),
     "reverse": (lambda m: m.reversed(), {S.COMMITTED}),
     "abandon": (lambda m: m.abandon(), OPEN | {S.OPT_IN}),
 }
@@ -138,6 +139,15 @@ def test_stock_shortfall_is_not_approvable():
     m = at(S.PROPOSED); m.record_checks(1, SHORT)
     assert m.state == S.PROPOSED
     with pytest.raises(Rejected): m.decide(1, True)
+
+
+def test_withdrawn_yes_must_be_given_again():
+    m = at(S.CONFIRMING); m.confirm("buyer", 1, True, "tap", "c")
+    assert m.ready_to_commit
+    m.withdraw("buyer", 1)
+    assert not m.ready_to_commit and m.state == S.CONFIRMING
+    m.withdraw("seller", 1)
+    assert m.state == S.READ_BACK
 
 
 def test_needs_both_opt_ins_and_one_no_ends_it():

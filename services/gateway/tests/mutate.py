@@ -15,6 +15,9 @@ MUTANTS = [
     ("answer after read-back", SESSION, "if not self._heard_total(party, q.n):", "if False:"),
     ("answers expire", SESSION, "if s[1] > now - 10]", "]"),
     ("noise marks amounts", SESSION, "            low |= heard\n", ""),
+    ("clip verdict ignored", SESSION, 'if got["ok"]:', "if True:"),
+    ("commit waits for verdicts", SESSION, "        await asyncio.gather(*(t for t in self.judging.values() if not t.done()), return_exceptions=True)\n", ""),
+    ("refused yes is withdrawn", SESSION, "            self.m.withdraw(party, v)\n", ""),
     ("enforced silence", SESSION, "and not self._may_speak():", "and False:"),
     # Removing "not fresh" alone is an equivalent mutant: new terms reset terms_mark, so no acceptance can have been heard since.
     ("acceptance must be heard", SESSION, "and not fresh and self._acceptance_heard()", "and not fresh"),

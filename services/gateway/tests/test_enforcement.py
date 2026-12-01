@@ -15,7 +15,7 @@ ROOT = Path(__file__).parents[3]
 sys.path[:0] = [str(ROOT / "services" / "gateway"), str(ROOT / "db")]
 os.environ.update(DEV_MODE="1", CLIPS_BUCKET="", DEV_CLIP_DIR=str(ROOT / "sim" / "out" / "clips"))
 
-from vaakku_gateway import agents_client, infra, session as sess  # noqa: E402
+from vaakku_gateway import agents_client, clip_judge, infra, session as sess  # noqa: E402
 from vaakku_gateway.config import cfg  # noqa: E402
 from vaakku_core.state import S  # noqa: E402
 
@@ -48,6 +48,8 @@ def rig(mode="counter", party="c1"):
             infra.LiveDoc, infra.publish = Doc, lambda t, /, **k: None
             async def none(*a, **k): return 0
             infra.push, agents_client.compose_approval = none, none
+            async def heard(*a, **k): return {"ok": True, "reason": "ok", "ms": 1}
+            clip_judge.judge = heard
             async def agree(*a): return {"disagrees": []}
             agents_client.verify = agree
             b = {"c1": "b1", "c2": "b2"}[party]
@@ -284,3 +286,38 @@ async def test_noise_forces_digit_by_digit(r):
     assert set(x["low_confidence_fields"]) == {"quantity", "rate"}
     from vaakku_core.spoken import digits
     assert digits("50", "ml") in x["next_step"]
+
+
+def verdicts(reason, party=None, delay=0.0):
+    async def j(clip, a, b, p, lang, other, *_):
+        await asyncio.sleep(delay)
+        bad = party in (None, p)
+        return {"ok": not bad, "reason": reason if bad else "ok", "ms": 1}
+    clip_judge.judge = j
+
+
+@rig()
+async def test_yes_refused_by_the_clip_judge_writes_nothing(r):
+    await r.agreed()
+    verdicts("speaks_for_another", "buyer", 0.3)
+    await r.yes("seller"); await r.yes("buyer")
+    assert (await r.call("commit_deal", deal_version=1))["refused"]
+    assert await r.written() == 0 and "buyer" not in r.s.m.confirmations
+    assert await infra.pool.fetchval("select count(*) from deal_confirmations where party='buyer'") == 0
+    assert any("buyer's own clear yes" in x for x in r.s.live.said)
+    verdicts("x", "nobody")
+    assert (await r.yes("buyer"))["ready_to_commit"] and (await r.call("commit_deal", deal_version=1))["committed"]
+
+
+@rig()
+async def test_clip_judge_down_means_no_commit(r):
+    await r.agreed(); verdicts("unavailable")
+    await r.yes("seller"); await r.yes("buyer")
+    assert (await r.call("commit_deal", deal_version=1))["refused"] and await r.written() == 0
+
+
+@rig()
+async def test_commit_waits_for_the_verdicts(r):
+    await r.agreed(); verdicts("x", "nobody", 1.0)
+    await r.yes("seller"); await r.yes("buyer")
+    assert (await r.call("commit_deal", deal_version=1))["committed"] and await r.written() == 2

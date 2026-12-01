@@ -17,7 +17,7 @@ from vaakku_core.dates import resolve_due, today_ist
 from vaakku_core.money import AMBIGUOUS_UNITS, fmt_qty, norm_unit, rupees, to_base, to_paise, total_paise
 from vaakku_core.state import OPEN, DealMachine, Rejected, S, Terms
 
-from . import agents_client, audio, infra, instruction
+from . import agents_client, audio, clip_judge, infra, instruction
 from .config import cfg
 from .live import LiveAgent, TranslateLeg
 from .session_names import ITEM_NAMES
@@ -53,6 +53,8 @@ class DealSession:
         self.speaking = False
         self.transcript: deque = deque(maxlen=40)         # memory only, for the verifier; never persisted
         self.cap: dict[str, list] = {}
+        self.voice: dict[str, bytes] = {}                 # each person's opt-in answer, in memory only, to compare voices
+        self.judging: dict[str, asyncio.Task] = {}
         self.settled = False
         self.may_speak_until = 0.0                        # a reason to speak during the negotiation lasts this long
         self.muted = False
@@ -460,7 +462,7 @@ class DealSession:
         if party in self.m.opt_ins and self.m.opt_ins[party] == (answer == "yes"):
             return {"opt_in": self.m.opt_ins, "already": True}, "SILENT"
         if self.m.state == S.OPT_IN:
-            _, _, q = self._attribute(party)
+            _, self.voice[party], q = self._attribute(party)
             q.used_by = party
         self.m.opt_in(party, answer == "yes")
         await store.audit(infra.pool, f"party:{party}", "opt_in", self.id, {"answer": answer})
@@ -790,7 +792,11 @@ class DealSession:
     async def _confirm(self, party, v, yes, method, clip):
         uri = await infra.save_clip(self.id, party, v, audio.wav(clip))
         self.m.confirm(party, v, yes, method, uri)
-        await store.add_confirmation(infra.pool, self.deal_id, v, party, "yes" if yes else "no", method, uri, getattr(self, party)["language"])
+        if yes and method != "tap":
+            # The row that commit_deal needs is written only if an independent model hears this person agreeing in the clip.
+            self.judging[party] = self.spawn(self._judge_clip(party, v, method, uri, clip))
+        else:
+            await store.add_confirmation(infra.pool, self.deal_id, v, party, "yes" if yes else "no", method, uri, getattr(self, party)["language"])
         if not yes:
             self._exception("one_side_no")
             self._new_version_clock()
@@ -800,6 +806,33 @@ class DealSession:
                                  "or the new terms back and ask both again."}
         self.confirmed_at[party] = time.monotonic()
         return self._conf_result()
+
+    async def _judge_clip(self, party, v, method, uri, clip):
+        side, other = getattr(self, party), self.buyer if party == "seller" else self.seller
+        n = self.doc.action(tool="clip_judge", status="running", latency_ms=0, summary=party, at=dt.datetime.now(dt.timezone.utc))
+        for _ in range(2):
+            got = await clip_judge.judge(clip, self.voice.get("seller", b""), self.voice.get("buyer", b""), party, side["language"], other["language"])
+            if got["reason"] != "unavailable":
+                break
+        self.doc.action(n, status="ok" if got["ok"] else "refused", latency_ms=got["ms"], summary=f"{party}: {got['reason']}")
+        self.note("clip_judge", f"{party} {got}")
+        if got["ok"]:
+            if v == self.m.version and party in self.m.confirmations:
+                await store.add_confirmation(infra.pool, self.deal_id, v, party, "yes", method, uri, side["language"])
+            return True
+        self._exception("yes_refused", party=party, reason=got["reason"])
+        await store.audit(infra.pool, "clip_judge", "confirmation.refused", str(self.deal_id), {"party": party, "version": v, "reason": got["reason"], "clip": uri})
+        if v == self.m.version and party in self.m.confirmations:
+            self.m.withdraw(party, v)
+            self.confirmed_at.pop(party, None)
+            self.confirm_failures[party] += 1
+            if self.confirm_failures[party] >= 2:
+                self.doc.update(tap_fallback={party: True})
+                await self._json({"type": "tap_fallback", "party": party})
+            self._sync()
+            await self.live.say(f"[That was not heard as the {party}'s own clear yes. Say to the {party}, in their language, then stop and wait: "
+                                f"\"{self._read_back(party)}\"]")
+        return False
 
     def _conf_result(self):
         ready = self.m.ready_to_commit
@@ -837,6 +870,8 @@ class DealSession:
         if self.m.state == S.COMMITTED and v == self.m.version:
             return {"committed": True, "already": True, "deal_id": self.deal_id, "receipt": self._receipts()}, None
         self.m.ensure_can_commit(v)
+        await asyncio.gather(*(t for t in self.judging.values() if not t.done()), return_exceptions=True)
+        self.m.ensure_can_commit(v)     # a yes may just have been withdrawn
         try:
             r = await store.commit_deal(infra.pool, self.deal_id, v)
         except store.CommitRefused as e:
