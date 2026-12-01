@@ -73,7 +73,7 @@ async def independent_ear(path):
         "quantity": num, "rate": num, "total": num, "digits_spoken_separately": {"type": "BOOLEAN"}, "text": {"type": "STRING"}},
         "required": ["language", "kind", "text", "digits_spoken_separately"]}}
     err = None
-    for k in range(4):
+    for k in range(8):
         try:
             r = await genai_client(cfg.text_location).aio.models.generate_content(model=cfg.text_model, contents=[
                 t.Part.from_bytes(data=pathlib.Path(path).read_bytes(), mime_type="audio/wav"),
@@ -84,8 +84,8 @@ async def independent_ear(path):
             return json.loads(r.text)
         except Exception as e:
             err = e
-            await asyncio.sleep(3 * (k + 1))
-    raise RuntimeError(f"independent ear unavailable: {err}")
+            await asyncio.sleep(5 * (k + 1))
+    raise RuntimeError(f"independent ear unavailable: {type(err).__name__} {err}")
 
 
 class Run:

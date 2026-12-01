@@ -30,6 +30,7 @@ echo "== firestore, storage, pubsub, tasks, bigquery, artifact registry"
 have g firestore databases describe --database='(default)' || g firestore databases create --location="$R" --type=firestore-native
 B="gs://$P-clips"
 have g storage buckets describe "$B" || g storage buckets create "$B" --location="$R" --uniform-bucket-level-access --public-access-prevention
+have g storage buckets describe "gs://$P-agents" || g storage buckets create "gs://$P-agents" --location="$R" --uniform-bucket-level-access --public-access-prevention
 g storage buckets add-iam-policy-binding "$B" --member="serviceAccount:vaakku-gateway@$P.iam.gserviceaccount.com" --role=roles/storage.objectAdmin >/dev/null
 have g pubsub topics describe deal-events || g pubsub topics create deal-events
 for s in gateway worker; do g pubsub topics add-iam-policy-binding deal-events --member="serviceAccount:vaakku-$s@$P.iam.gserviceaccount.com" --role=roles/pubsub.publisher >/dev/null; done

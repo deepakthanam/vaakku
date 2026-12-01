@@ -102,6 +102,7 @@ class Rig:
 
     async def agreed(self, **kw):
         await self.opted_in()
+        await self.call("propose_deal", **{**OFFER, **kw, "accepted_by": "nobody"})
         return await self.call("propose_deal", **{**OFFER, **kw})
 
     async def yes(self, p, v=None):
@@ -223,7 +224,7 @@ async def test_over_limit_cannot_be_talked_past(r):
 
 @rig("call")
 async def test_call_mode_yes_must_come_from_that_channel(r):
-    await r.opted_in(); await r.call("propose_deal", **OFFER)
+    await r.agreed()
     await r.agent("Total 2,100"); await r.speak("seller")
     assert not (await r.call("record_confirmation", party="seller", deal_version=1, answer="yes")).get("refused")
     await asyncio.sleep(0.1)
@@ -251,7 +252,7 @@ async def test_offer_alone_gets_no_words_and_no_voice(r):
     assert "2100" not in x["next_step"] and r.s.live.sent[-1][2] == "SILENT"
     n = len(r.s.turns); await r.agent("Shall I record it?")
     assert len(r.s.turns) == n                                         # muted
-    x = await r.call("propose_deal", **{**OFFER, "accepted_by": "seller"})  # cannot accept one's own offer
+    x = await r.call("propose_deal", **{**OFFER, "quantity": 60})          # "accepted" in the same breath as new terms
     assert "2100" not in x["next_step"]
 
 
@@ -269,3 +270,12 @@ async def test_undo_needs_someone_to_have_spoken(r):
     assert (await r.call("undo_entry", deal_id="x", reason="r"))["code"] == "not_heard"
     await r.speak()
     assert (await r.call("undo_entry", deal_id="x", reason="r"))["reversed"]
+
+
+@rig()
+async def test_noise_forces_digit_by_digit(r):
+    r.s.ch["room"].floor = 900
+    x = await r.agreed()
+    assert set(x["low_confidence_fields"]) == {"quantity", "rate"}
+    from vaakku_core.spoken import digits
+    assert digits("50", "ml") in x["next_step"]

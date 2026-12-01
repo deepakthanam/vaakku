@@ -57,6 +57,7 @@ class DealSession:
         self.may_speak_until = 0.0                        # a reason to speak during the negotiation lasts this long
         self.muted = False
         self.nudged_for = None
+        self.asked_for = None
         self.version_at = 0.0                             # when the current version was made
         self.confirmed_at: dict[str, float] = {}
         self.confirm_failures = {"seller": 0, "buyer": 0}
@@ -159,7 +160,12 @@ class DealSession:
                     and not self.agent_audible):
                 self.nudged_for = self.m.version
                 await self.live.say("[Both have been quiet for a while. If one of them accepted the other's last offer, call propose_deal with "
-                                    "offered_by and accepted_by. If not, do nothing and say nothing.]")
+                                    "accepted_by first, before saying anything. Judge by the words, not the voice: 'theek hai' or 'sammatham' after an offer "
+                                    "is acceptance. If nobody accepted, do nothing and say nothing.]")
+            if (self.m.state == S.NEEDS_APPROVAL and self.settled and not self.approval_future and quiet > 3
+                    and not self.agent_audible and self.asked_for != self.m.version):
+                self.asked_for = self.m.version
+                self.spawn(self._approval_by_server(self.m.version))
             if self.closed_at_commit and not self.speaking and quiet > cfg.post_commit_silence_s:
                 return self.spawn(self.close("done"))
             if not self.sockets and quiet > cfg.idle_s:
@@ -473,6 +479,12 @@ class DealSession:
             rate = to_paise(rate_per_unit_inr) if rate_per_unit_inr is not None else None
         except (InvalidOperation, ValueError):
             raise Rejected("bad_number", "quantity and rate must be numbers")
+        # In loud surroundings every number is suspect, however sure the model is.
+        if (noise := max(c.floor for c in self.ch.values())) > cfg.noisy_rms:
+            heard = {k for k, v in (("quantity", qty), ("rate", rate)) if v is not None}
+            if heard - m.low_confidence - low:
+                self._exception("unclear_amount", noise=int(noise))
+            low |= heard
         u = norm_unit(unit) if unit else None
         if u in AMBIGUOUS_UNITS:
             low.add("unit")
@@ -502,7 +514,9 @@ class DealSession:
             infra.publish("deal.proposed", session_id=self.id, version=m.version, complete=m.terms.complete)
         self.may_speak_until = time.monotonic() + 20 if issues else self.may_speak_until
         # After a first read-back, a correction goes straight to a new read-back; nobody should have to agree aloud twice before it.
-        self.settled = (accepted_by in ("seller", "buyer") and accepted_by != offered_by) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
+        # An acceptance changes nothing: one that arrives with new terms is an offer or a counter-offer. This does not rest on the
+        # model's idea of who is speaking, which one microphone makes unreliable.
+        self.settled = (accepted_by in ("seller", "buyer") and not fresh) or (self.settled and changed_from in (S.READ_BACK, S.CONFIRMING))
         if m.terms.complete:
             await self._save_and_check(fresh)
             if fresh:
@@ -530,7 +544,7 @@ class DealSession:
             return ("Stay completely silent: the other person has not accepted yet. When they do, call propose_deal with accepted_by set.")
         if m.state == S.NEEDS_APPROVAL:
             why = "; ".join(self._failure(c) for c in m.checks.values() if not c.ok)
-            return f"Needs the owner: {why}. When the two have settled, call request_approval with deal_version {m.version}."
+            return f"Needs the owner: {why}. When the two have settled, call request_approval with deal_version {m.version} and say only that the owner is being asked. Do not read the deal back yet."
         if m.state == S.PROPOSED:
             return "Cannot be recorded as it stands: " + "; ".join(self._failure(c) for c in m.checks.values() if not c.ok)
         if m.state in (S.CHECKED, S.APPROVED):
@@ -640,6 +654,7 @@ class DealSession:
             if self.approval_future and not self.approval_future.done():
                 return {"decision": "pending", "next_step": "Already asked. Wait for the owner."}, "SILENT"
             aid = await store.request_approval(infra.pool, self.deal_id, v, reason[:300])
+            self.asked_for = v
             fut = self.approval_future = asyncio.get_running_loop().create_future()
             self._sync()
         await self._send_approval(aid, v, reason)
@@ -656,6 +671,19 @@ class DealSession:
                "superseded": "The terms changed; that request no longer applies. Stay silent and follow the latest propose_deal result."}.get(decision) or self._next_step()
         self._sync()
         return {"decision": decision, "note": note, "deal_version": v, "next_step": nxt}, ("SILENT" if decision == "superseded" else "WHEN_IDLE")
+
+    async def _approval_by_server(self, v):
+        """The model should have called request_approval and did not; the owner is asked anyway."""
+        n = self.doc.action(tool="request_approval", status="running", latency_ms=0, summary="asked by the gateway", at=dt.datetime.now(dt.timezone.utc))
+        t0 = time.monotonic()
+        self.spawn(self.live.say("[The owner is being asked to approve this deal. Tell both, one short sentence each in their own language, then wait.]"))
+        try:
+            r, _ = await self._t_request_approval(v, "policy")
+        except Rejected:
+            return
+        self.doc.action(n, status="ok", latency_ms=int((time.monotonic() - t0) * 1000), summary=r["decision"])
+        if r["decision"] != "superseded":
+            await self.live.say(f"[The owner's decision on version {v}: {r['decision']}. {r['next_step']}]")
 
     async def _send_approval(self, aid, v, reason):
         t, c = self.m.terms, self.m.checks.get("credit")

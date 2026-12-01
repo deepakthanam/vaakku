@@ -13,3 +13,4 @@ key.properties
 google-services.json
 sim/out/
 infra/.state/
+apps/mobile/dart_defines.json

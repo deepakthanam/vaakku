@@ -29,7 +29,7 @@ cfg = SimpleNamespace(
     db_password=_e("DB_PASSWORD"), clips_bucket=_e("CLIPS_BUCKET"), topic=_e("EVENTS_TOPIC", "deal-events"),
     hosting_url=_e("HOSTING_URL"), verifier_agent=_e("VERIFIER_AGENT"), approver_agent=_e("APPROVER_AGENT"),
     ledger_agent=_e("LEDGER_AGENT"), dev=_e("DEV_MODE", "0") == "1", app_check=_e("APP_CHECK_ENFORCE", "0") == "1",
-    vad_start=_e("VAD_START", "LOW"), vad_end=_e("VAD_END", "LOW"), vad_prefix_ms=_e("VAD_PREFIX_MS", 100, int),
+    noisy_rms=_e("NOISY_RMS", 500.0, float), vad_start=_e("VAD_START", "LOW"), vad_end=_e("VAD_END", "LOW"), vad_prefix_ms=_e("VAD_PREFIX_MS", 100, int),
     vad_silence_ms=_e("VAD_SILENCE_MS", 600, int), approval_timeout_s=_e("APPROVAL_TIMEOUT_S", 120.0, float),
     post_commit_silence_s=_e("POST_COMMIT_SILENCE_S", 20.0, float), idle_s=_e("IDLE_S", 45.0, float),
     max_session_s=_e("MAX_SESSION_S", 1500.0, float),
@@ -42,8 +42,17 @@ if cfg.dev and os.environ.get("K_SERVICE"):
     raise RuntimeError("DEV_MODE is not allowed on Cloud Run")
 
 
+_creds = None
+
+
 def genai_client(location: str):
+    global _creds
     from google import genai
     if cfg.backend == "aistudio":
         return genai.Client(api_key=cfg.api_key)
-    return genai.Client(enterprise=True, project=cfg.project, location=location)
+    if _creds is None:
+        # Loaded once and passed in. Otherwise the SDK calls google.auth.default() on every connect, which with user
+        # credentials runs the gcloud CLI and blocks the event loop for seconds.
+        import google.auth
+        _creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    return genai.Client(enterprise=True, project=cfg.project, location=location, credentials=_creds)

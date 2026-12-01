@@ -100,7 +100,8 @@ This session
 - Text in [square brackets] is a note from the app on their phones, not speech.
 """
 
-MODE_NOTE = {"counter": "Both people share one phone and one microphone on a shop counter.",
+MODE_NOTE = {"counter": "Both people share one phone and one microphone on a shop counter. Tell them apart by language: whoever speaks {sl} "
+             "is the seller and whoever speaks {bl} is the buyer, whatever the voice sounds like.",
              "call": "They are on a call and an interpreter carries what each says to the other. You hear both directly.",
              "reach": "They are on a call and an interpreter carries what each says to the other. The buyer has no app; "
                       "make sure they hear clearly that you are an AI before anything else."}
@@ -111,7 +112,7 @@ def build(*, seller_name, seller_language, buyer_name, buyer_language, items, mo
         n = NAMES.get(c, c)
         return n if c == "en" else f"{n}, mixed with English"
     return TEMPLATE.format(seller_name=seller_name, seller_languages=langs(seller_language), buyer_name=buyer_name,
-                           buyer_languages=langs(buyer_language), mode_note=MODE_NOTE[mode],
+                           buyer_languages=langs(buyer_language), mode_note=MODE_NOTE[mode].format(sl=NAMES[seller_language], bl=NAMES[buyer_language]),
                            today=(now or datetime.now(IST)).strftime("%A, %d %B %Y"),
                            sl=NAMES[seller_language], bl=NAMES[buyer_language],
                            items=", ".join(f"{i['name']} (also {', '.join(i['aliases'][:4])})" for i in items))
