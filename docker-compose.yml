@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: local, POSTGRES_DB: vaakku }
+    ports: ["127.0.0.1:55432:5432"]
+  firebase:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8085 --project=demo-vaakku
+    ports: ["127.0.0.1:8085:8085"]
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8086 --project=demo-vaakku
+    ports: ["127.0.0.1:8086:8086"]
+  gateway:
+    profiles: [app]
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://postgres:local@postgres:5432/vaakku
+      FIRESTORE_EMULATOR_HOST: firebase:8085
+      PUBSUB_EMULATOR_HOST: pubsub:8086
+      GOOGLE_APPLICATION_CREDENTIALS: /adc.json
+      DEV_MODE: "1"
+    volumes: ["${ADC_PATH:-./.adc.json}:/adc.json:ro"]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [postgres, firebase, pubsub]
+  worker:
+    profiles: [app]
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://postgres:local@postgres:5432/vaakku
+      FIRESTORE_EMULATOR_HOST: firebase:8085
+      GOOGLE_APPLICATION_CREDENTIALS: /adc.json
+      DEV_MODE: "1"
+    volumes: ["${ADC_PATH:-./.adc.json}:/adc.json:ro"]
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on: [postgres]

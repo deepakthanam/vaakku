@@ -1,0 +1,12 @@
+[project]
+name = "vaakku-core"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["tzdata"]
+[project.optional-dependencies]
+store = ["asyncpg>=0.30"]
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools]
+packages = ["vaakku_core"]

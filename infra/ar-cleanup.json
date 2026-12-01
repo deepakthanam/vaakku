@@ -1,0 +1,1 @@
+[{"name":"keep3","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":3}},{"name":"old","action":{"type":"Delete"},"condition":{"olderThan":"86400s"}}]
