@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaakku Demo Script</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Malayalam:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a stage manager's prompt book, read under pressure, nothing decorative
+   IDEA the app's own run-of-show card: Vaakku yellow and black, cues like a theatre prompt book
+   PICTURE a four-minute run strip of nine scenes, with a live playhead driven by the rehearsal clock
+   COLOUR white ground, ink black, Vaakku yellow #ffc81e; seller teal, buyer saffron, owner blue as role colours
+   TYPE Noto Sans 800 display + Noto Sans, with Noto Malayalam and Devanagari for the spoken lines
+   LAYOUT title band in yellow; run strip full width; then sections stacked, cues as time | who | what rows; phone stacks the row */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121314);--ink:light-dark(#121314,#f1efe8);--mute:light-dark(#545862,#a9adb5);
+--rule:light-dark(#e3e1da,#2c2e31);--panel:light-dark(#f7f6f2,#1b1c1e);--y:#ffc81e;--yink:#121314;
+--sel:light-dark(#0b6b5d,#47c2ad);--buy:light-dark(#b6400f,#ff8a55);--own:light-dark(#1f4fd1,#7fa2ff);--pre:light-dark(#121314,#f1efe8);--agt:#121314;
+--warn:light-dark(#fff3c4,#3a3110);--bad:light-dark(#fde4e1,#3b1c19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:6px}
+h3{font-size:19px;font-weight:800}
+p{margin:0 0 10px}
+.top{background:var(--y);color:var(--yink)}
+.top .lede{font-size:18px;max-width:62ch;margin-top:12px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:2px;margin-top:22px;background:var(--yink);border:2px solid var(--yink)}
+.facts div{background:var(--y);padding:10px 14px}
+.facts b{display:block;font-size:24px;font-weight:800;white-space:nowrap}
+.flag{margin-top:18px;background:var(--yink);color:var(--y);padding:10px 14px;font-weight:600;max-width:72ch}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border:1px solid var(--rule);border-radius:999px;font-size:14px;font-weight:600}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--y);color:var(--yink);border-color:var(--yink)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* run strip */
+.strip{display:flex;border:2px solid var(--ink);height:86px;position:relative;margin-top:14px}
+.seg{border-right:2px solid var(--ink);padding:6px 7px;font-size:13px;line-height:1.2;overflow:hidden;cursor:pointer;background:var(--bg);color:var(--ink);text-align:left;font-family:inherit;border-top:0;border-bottom:0;border-left:0}
+.seg:last-child{border-right:0}
+.seg b{display:block;font-size:13px}
+.seg.k1{background:color-mix(in srgb,var(--sel) 14%,var(--bg))}.seg.k2{background:color-mix(in srgb,var(--buy) 14%,var(--bg))}.seg.k3{background:color-mix(in srgb,var(--own) 14%,var(--bg))}.seg.k4{background:var(--y);color:var(--yink)}
+.seg.on{outline:3px solid var(--ink);outline-offset:-5px}
+.head{position:absolute;top:-8px;bottom:-8px;width:3px;background:var(--buy);left:0;pointer-events:none;transition:left .25s linear}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+.clock{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px}
+.clock .t{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;min-width:4ch}
+button.b{font:600 15px "Noto Sans",sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button.b.go{background:var(--ink);color:var(--bg)}
+button.b:focus-visible,.seg:focus-visible{outline:3px solid var(--own);outline-offset:2px}
+.now{flex:1 1 280px;font-size:15px;color:var(--mute)}
+.now b{color:var(--ink)}
+@media(max-width:700px){.strip{height:auto;flex-direction:column}.seg{border-right:0;border-bottom:2px solid var(--ink);width:100%!important;display:flex;gap:10px;align-items:baseline}.seg:last-child{border-bottom:0}.head{display:none}.ticks{display:none}}
+/* cast */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:14px;margin-top:14px}
+.card{border:1px solid var(--rule);background:var(--panel);padding:14px 16px;border-radius:10px}
+.card h3{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.d-pre{background:var(--pre)}.d-sel{background:var(--sel)}.d-buy{background:var(--buy)}.d-own{background:var(--own)}.d-agt{background:var(--y);border:2px solid var(--agt)}
+/* checklist */
+.check{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.check li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.check input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--ink)}
+.check label{cursor:pointer}
+.check li.done{opacity:.55}
+.check .when{font-size:13px;color:var(--mute)}
+.cmd{display:flex;gap:8px;align-items:stretch;margin-top:6px}
+.cmd code{flex:1;display:block;background:var(--panel);border:1px solid var(--rule);padding:8px 10px;border-radius:6px;font:13px/1.45 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.cmd button{font:600 13px "Noto Sans",sans-serif;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;padding:0 10px;min-height:36px;cursor:pointer}
+/* scenes and cues */
+.scene{border-top:3px solid var(--ink);padding-top:16px;margin-top:34px}
+.scene .meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-bottom:6px}
+.scene .span{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scene .goal{color:var(--mute);max-width:72ch}
+.cue{display:grid;grid-template-columns:4.2em 8.5em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.cue.on{background:color-mix(in srgb,var(--y) 22%,var(--bg));box-shadow:-8px 0 0 var(--y)}
+.cue .tm{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.who{font-size:14px;font-weight:800;padding:2px 9px;border-radius:999px;height:max-content;justify-self:start;white-space:nowrap}
+.w-pre{background:var(--pre);color:var(--bg)}.w-sel{background:var(--sel);color:#fff}.w-buy{background:var(--buy);color:#fff}.w-own{background:var(--own);color:#fff}.w-agt{background:var(--y);color:var(--yink);border:2px solid var(--agt)}
+.w-sel,.w-buy,.w-own{color:light-dark(#fff,#121314)}
+.say{font-size:17px;font-weight:600}
+.line{font-size:22px;font-weight:700;margin:0;line-height:1.35}
+.line[lang=ml]{font-family:"Noto Sans Malayalam","Noto Sans",sans-serif}
+.line[lang=hi]{font-family:"Noto Sans Devanagari","Noto Sans",sans-serif}
+.rom{font-style:italic;margin:2px 0 0}
+.gl{color:var(--mute);margin:0 0 6px;font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:800;margin-right:6px;padding:0 6px;border:1px solid currentColor;border-radius:4px}
+.do,.see,.nar{margin:6px 0 0}
+.nar{border-left:4px solid var(--ink);padding:4px 0 4px 10px;font-size:17px}
+.note{background:var(--warn);padding:8px 12px;border-radius:8px;margin-top:8px;font-size:15px}
+@media(max-width:640px){.cue{grid-template-columns:auto minmax(0,1fr);gap:6px 10px}.cue>.bd{grid-column:1/-1}.line{font-size:20px}}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;border-bottom:2px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.no{background:var(--bad);padding:12px 14px;border-radius:10px;margin-top:12px}
+.no li{margin-bottom:6px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:700}}
+@media(prefers-reduced-motion:reduce){.head{transition:none}}
+.cut{display:flex;align-items:center;gap:10px;margin:2px 0;padding:6px 0;font-size:14px;font-weight:800;color:var(--buy)}
+.cut::before,.cut::after{content:"";flex:1;border-top:2px dashed var(--buy)}
+.vo{border-left:4px solid var(--ink);padding:4px 0 4px 10px;font-size:17px;margin:6px 0 0}
+.cap{display:inline-block;background:var(--ink);color:var(--bg);padding:2px 8px;border-radius:4px;font-size:15px;font-weight:600}
+.shot{font-weight:600}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>Vaakku demo video: 1:55</h1>
+<p class="lede">The video tells one story in two deals. A Malayalam seller and a Hindi buyer settle a deal by voice at one phone. A second deal goes over a credit limit and the owner approves it. Then the books answer a question. Film full takes, then edit them down using the cut points marked below.</p>
+<div class="facts">
+<div>Final length<b>1:55</b></div>
+<div>Hard limit<b>2:00</b></div>
+<div>On camera<b>3 people</b></div>
+<div>Takes to film<b>2 deals</b></div>
+</div>
+<p class="flag">Not yet filmed or rehearsed with real voices. Shot lengths are estimates from simulator runs, so check them against your own footage.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#run">Timeline</a><a href="#cast">Cast and kit</a><a href="#before">Before filming</a><a href="#script">Shot script</a><a href="#edit">Editing rules</a><a href="#misfire">Bad takes</a><a href="#after">After</a>
+</nav>
+
+<section class="band" id="run">
+<div class="wrap">
+<h2>The 1:55 timeline</h2>
+<p style="color:var(--mute)">Click a scene to jump to it. Play the clock against your edit to check the pacing.</p>
+<div class="strip" id="strip"><span class="head" id="head"></span></div>
+<div class="ticks"><span>0:00</span><span>0:30</span><span>1:00</span><span>1:30</span><span>1:55</span></div>
+<div class="clock">
+<span class="t" id="clk">0:00</span>
+<button class="b go" id="go" type="button">Start</button>
+<button class="b" id="rs" type="button">Reset</button>
+<span class="now" id="now"><b>Now:</b> not started</span>
+</div>
+</div>
+</section>
+
+<section class="band" id="cast" style="background:var(--panel)">
+<div class="wrap">
+<h2>Cast and kit</h2>
+<div class="grid2">
+<div class="card"><h3><span class="dot d-sel"></span>Seller · Malayalam</h3><p>Plays the Kochi Vegetable Traders shop. On camera at the phone, and always answers first.</p></div>
+<div class="card"><h3><span class="dot d-buy"></span>Buyer · Hindi</h3><p>Plays Ravi Traders, then Babu Stores. On camera beside the Seller.</p></div>
+<div class="card"><h3><span class="dot d-own"></span>Owner · laptop</h3><p>Taps Approve and asks the books. Off camera; only the screen recording is used.</p></div>
+<div class="card"><h3><span class="dot d-pre"></span>Voice-over</h3><p>Recorded after filming and laid over the cut-aways. Its lines are below, 59 words in all.</p></div>
+<div class="card"><h3><span class="dot d-agt"></span>Vaakku</h3><p>Heard from the phone's loudspeaker. Keep its real audio and don't dub it.</p></div>
+</div>
+<div class="grid2">
+<div class="card"><h3>Camera A: the counter</h3><p>A second phone or camera on a tripod, framing both people and the Vaakku phone. <b>Its microphone is the live audio track.</b> Film at 1080p.</p></div>
+<div class="card"><h3>Screen B: the Vaakku phone</h3><p>Moto G Max, signed in as <b>00001</b>. Record its screen over USB. I haven't tested the recording itself:</p><p class="cmd"><code>adb shell screenrecord --time-limit 180 /sdcard/take1.mp4</code><button type="button">Copy</button></p></div>
+<div class="card"><h3>Screen C: the laptop</h3><p>Owner view at <b>vaakku-f52264.web.app</b>, signed in as 00001. Record it with Windows Game Bar (Win + Alt + R). Mute the laptop.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="before">
+<div class="wrap">
+<h2>Before filming</h2>
+<p style="color:var(--mute)">Run the commands from <code>vaakku/</code> in Git Bash, after <code>set -a; . ./.env; set +a</code> and <code>export GCP_PROJECT_ID=vaakku-f52264 GOOGLE_CLOUD_PROJECT=vaakku-f52264</code>. Ticks are remembered in this browser only.</p>
+<ul class="check">
+<li><input type="checkbox" id="c1"><label for="c1"><b>Cloud SQL is running</b><span class="cmd"><code>gcloud sql instances patch vaakku-db --activation-policy=ALWAYS --project=vaakku-f52264</code><button type="button">Copy</button></span></label></li>
+<li><input type="checkbox" id="c2"><label for="c2"><b>Keep the gateway warm while you film</b><span class="cmd"><code>MIN_INSTANCES=1 VERIFIER_AGENT=... APPROVER_AGENT=... LEDGER_AGENT=... bash infra/deploy.sh</code><button type="button">Copy</button></span><span class="when">The agent names are in .env as *_DEPLOYED.</span></label></li>
+<li><input type="checkbox" id="c3"><label for="c3"><b>Reset the books before each pair of takes</b>, so the balances on screen match the script<span class="cmd"><code>PYTHONIOENCODING=utf-8 .venv/Scripts/python.exe infra/cloud_db.py reset --yes</code><button type="button">Copy</button></span></label></li>
+<li><input type="checkbox" id="c4"><label for="c4"><b>Wake the agents.</b> In Ask your books, type “How much does Ravi Traders owe me?” The answer should be ₹4,000.</label></li>
+<li><input type="checkbox" id="c5"><label for="c5"><b>Quiet room</b>, the phone's loudspeaker on at about 70%, the phone 50 cm or more from anything else making sound.</label></li>
+<li><input type="checkbox" id="c6"><label for="c6"><b>Start all three recordings, then clap once</b> in view of Camera A. The clap lines up the three tracks in the edit.</label></li>
+</ul>
+<div class="note"><b>After a reset:</b> Ravi Traders owes ₹4,000. Babu Stores owes ₹8,200 against a ₹10,000 limit. Expect each take to run 3 to 5 minutes in real time; the edit cuts it to its slot.</div>
+</div>
+</section>
+
+<section class="band" id="script" style="padding-top:8px">
+<div class="wrap">
+<h2 style="margin-top:24px">Shot script</h2>
+<p style="color:var(--mute);max-width:72ch">Times are positions in the finished video. <span class="cap">Caption</span> is text burnt into the picture. Lines spoken on camera are subtitled in English. <span style="color:var(--buy);font-weight:800">Dashed red lines</span> are cut points: footage between them is dropped, and a small “time skipped” tag goes on screen.</p>
+
+<div class="scene" data-from="0" data-to="6">
+<div class="meta"><h3>1 · Hook</h3><span class="span">0:00–0:06</span></div>
+<div class="cue" data-t="0"><span class="tm">0:00</span><span class="who w-pre">Voice-over</span><div class="bd">
+<p class="shot">Camera A: both traders at the counter, the phone between them.</p>
+<p class="vo">“Two traders. Two languages. One phone. Nobody types.”</p>
+<p class="see"><span class="cap">Vaakku: say it, both agree, it's written</span></p>
+<p class="do"><span class="tag">Before the take</span>On the phone: Counter deal → Ravi Traders → You speak Malayalam → They speak Hindi → Start the deal.</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="6" data-to="16">
+<div class="meta"><h3>2 · Consent</h3><span class="span">0:06–0:16</span></div>
+<p class="goal">Show each person agreeing in their own language. Keep only the start of each notice.</p>
+<div class="cue" data-t="6"><span class="tm">0:06</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">AI notice in Malayalam: keep the first 2 s.</p></div></div>
+<div class="cut">cut</div>
+<div class="cue" data-t="8"><span class="tm">0:08</span><span class="who w-sel">Seller</span><div class="bd">
+<p class="line" lang="ml">ശരി, കുഴപ്പമില്ല.</p><p class="rom">Shari, kuzhappamilla.</p><p class="gl">Subtitle: Okay, no problem.</p>
+</div></div>
+<div class="cue" data-t="10"><span class="tm">0:10</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">AI notice in Hindi: keep the first 2 s.</p></div></div>
+<div class="cut">cut</div>
+<div class="cue" data-t="13"><span class="tm">0:13</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">हाँ, ठीक है।</p><p class="rom">Haan, theek hai.</p><p class="gl">Subtitle: Yes, okay.</p>
+<p class="see"><span class="cap">Both agreed to an AI listening</span> over Screen B showing “Listening”.</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="16" data-to="34">
+<div class="meta"><h3>3 · The haggle</h3><span class="span">0:16–0:34</span></div>
+<p class="goal">No cuts here. Showing the agent staying silent through real bargaining is the point.</p>
+<div class="cue" data-t="16"><span class="tm">0:16</span><span class="who w-sel">Seller</span><div class="bd">
+<p class="line" lang="ml">അമ്പതു കിലോ ഉള്ളി, കിലോയ്ക്ക് forty-two rupees. Payment Friday മതി.</p><p class="rom">Ambathu kilo ulli, kiloykku forty-two rupees. Payment Friday mathi.</p><p class="gl">Subtitle: Fifty kilos of onion, ₹42 a kilo. Pay by Friday.</p>
+<p class="see"><span class="cap">Vaakku stays silent while they bargain</span></p>
+</div></div>
+<div class="cue" data-t="21"><span class="tm">0:21</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">बयालीस ज़्यादा है भैया, चालीस में नहीं होगा क्या?</p><p class="rom">Bayalis zyada hai bhaiya, chalis mein nahin hoga kya?</p><p class="gl">Subtitle: 42 is too much, brother. Won't 40 do?</p>
+</div></div>
+<div class="cue" data-t="26"><span class="tm">0:26</span><span class="who w-sel">Seller</span><div class="bd">
+<p class="line" lang="ml">ഇല്ല, forty-two തന്നെ.</p><p class="rom">Illa, forty-two thanne.</p><p class="gl">Subtitle: No, 42 it is.</p>
+</div></div>
+<div class="cue" data-t="29"><span class="tm">0:29</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">चलो ठीक है, बयालीस पक्का। पचास किलो, शुक्रवार को पैसा।</p><p class="rom">Chalo theek hai, bayalis pakka. Pachas kilo, shukravar ko paisa.</p><p class="gl">Subtitle: Fine, 42, done. Fifty kilos, money on Friday.</p>
+<p class="see">Cut-away, about 1 s, to Screen C: the credit, stock and due-date checks turn green.</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="34" data-to="42">
+<div class="meta"><h3>4 · Interruption</h3><span class="span">0:34–0:42</span></div>
+<p class="goal">Leave the gap between the last word and the agent's first word as it is. That pause is the real response time.</p>
+<div class="cue" data-t="34"><span class="tm">0:34</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">Starts the read-back in Malayalam.</p></div></div>
+<div class="cue" data-t="37"><span class="tm">0:37</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">अरे नहीं नहीं, पचास नहीं, पंद्रह किलो!</p><p class="rom">Arre nahin nahin, pachas nahin, pandrah kilo!</p><p class="gl">Subtitle: No, no, not fifty: fifteen kilos!</p>
+<p class="do"><span class="tag">Do</span>Cut in about 3 s into the read-back.</p>
+<p class="see">Insert of Screen B: the card changes to <b>15 kg · ₹630</b>. <span class="cap">Interrupted: the terms change</span></p>
+</div></div>
+</div>
+
+<div class="scene" data-from="42" data-to="62">
+<div class="meta"><h3>5 · Two yeses</h3><span class="span">0:42–1:02</span></div>
+<p class="goal">Each person hears the deal in their own language and says yes. Nothing is written until both have.</p>
+<div class="cue" data-t="42"><span class="tm">0:42</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">The Malayalam read-back of 15 kg, ₹630. Keep its opening and its closing question.</p>
+<p class="see"><span class="tag">Check</span>Friday should read as 11 December if you film between 5 and 10 December.</p></div></div>
+<div class="cut">cut</div>
+<div class="cue" data-t="47"><span class="tm">0:47</span><span class="who w-sel">Seller</span><div class="bd">
+<p class="line" lang="ml">അതെ, സമ്മതം.</p><p class="rom">Athe, sammatham.</p><p class="gl">Subtitle: Yes, agreed.</p>
+</div></div>
+<div class="cue" data-t="49"><span class="tm">0:49</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">The Hindi read-back. Keep its opening and its closing question.</p></div></div>
+<div class="cut">cut</div>
+<div class="cue" data-t="54"><span class="tm">0:54</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">हाँ, मंज़ूर है।</p><p class="rom">Haan, manzoor hai.</p><p class="gl">Subtitle: Yes, accepted.</p>
+</div></div>
+<div class="cut">cut · time skipped while recording (about 15 to 20 s)</div>
+<div class="cue" data-t="56"><span class="tm">0:56</span><span class="who w-pre">Voice-over</span><div class="bd">
+<p class="shot">Screen C: clip_judge, then commit_deal. Then Screen B: “Written in both books” with receipts in both languages.</p>
+<p class="vo">“A second model listens to each yes. Only then is it written, in both books.”</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="62" data-to="72">
+<div class="meta"><h3>6 · The proof</h3><span class="span">1:02–1:12</span></div>
+<div class="cue" data-t="62"><span class="tm">1:02</span><span class="who w-own">Owner</span><div class="bd">
+<p class="shot">Screen C: open the deal. Who said yes shows two “Said aloud” entries. Play the Buyer's clip, about 2 s. Then In your books: debit ₹630, credit ₹630.</p>
+<p class="vo">“Kept: the deal, the two yes clips, and balanced entries. No other audio.”</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="72" data-to="100">
+<div class="meta"><h3>7 · Over the limit</h3><span class="span">1:12–1:40</span></div>
+<p class="goal">This is the second take. A deal that breaks the credit limit waits for the owner.</p>
+<div class="cue" data-t="72"><span class="tm">1:12</span><span class="who w-pre">Caption</span><div class="bd">
+<p class="see"><span class="cap">Babu Stores owes ₹8,200 · limit ₹10,000</span> over Camera A. The consent exchange is filmed but left out, so put a small “time skipped” tag here.</p>
+</div></div>
+<div class="cue" data-t="74"><span class="tm">1:14</span><span class="who w-sel">Seller</span><div class="bd">
+<p class="line" lang="ml">നൂറു കിലോ ഉള്ളി, കിലോയ്ക്ക് forty-two rupees. Payment Friday.</p><p class="rom">Nooru kilo ulli, kiloykku forty-two rupees. Payment Friday.</p><p class="gl">Subtitle: 100 kilos of onion, ₹42 a kilo. Payment Friday.</p>
+</div></div>
+<div class="cue" data-t="79"><span class="tm">1:19</span><span class="who w-buy">Buyer</span><div class="bd">
+<p class="line" lang="hi">ठीक है, सौ किलो, बयालीस रुपये। शुक्रवार को पैसा दूँगा।</p><p class="rom">Theek hai, sau kilo, bayalis rupaye. Shukravar ko paisa doonga.</p><p class="gl">Subtitle: OK, 100 kilos, ₹42. I'll pay Friday.</p>
+</div></div>
+<div class="cue" data-t="84"><span class="tm">1:24</span><span class="who w-agt">Vaakku</span><div class="bd"><p class="say">Says the owner is being asked: keep 2 s. Screen B: “Waiting for the owner”.</p></div></div>
+<div class="cut">cut</div>
+<div class="cue" data-t="86"><span class="tm">1:26</span><span class="who w-own">Owner</span><div class="bd">
+<p class="shot">Screen C: the approval card “Babu Stores would reach ₹12,400 against a ₹10,000 limit”. Tap <b>Approve</b>.</p>
+<p class="vo">“Over the limit, so the owner decides, from anywhere.”</p>
+</div></div>
+<div class="cut">cut · montage</div>
+<div class="cue" data-t="92"><span class="tm">1:32</span><span class="who w-sel">Both</span><div class="bd">
+<p class="shot">Two quick shots: the Seller's <span lang="ml">അതെ, സമ്മതം</span>, then the Buyer's <span lang="hi">हाँ, मंज़ूर है</span>. Each follows its own read-back question.</p>
+<p class="see">End on Screen B: “Written in both books”. <span class="cap">Approved, then confirmed by both</span></p>
+</div></div>
+</div>
+
+<div class="scene" data-from="100" data-to="108">
+<div class="meta"><h3>8 · Ask the books</h3><span class="span">1:40–1:48</span></div>
+<div class="cue" data-t="100"><span class="tm">1:40</span><span class="who w-own">Owner</span><div class="bd">
+<p class="shot">Screen C: Ask your books, “How much does Babu Stores owe me?” → Ask. Cut the wait, then show the answer: <b>₹12,400</b>.</p>
+<p class="vo">“And the books answer in plain words.”</p>
+</div></div>
+</div>
+
+<div class="scene" data-from="108" data-to="115">
+<div class="meta"><h3>9 · End card</h3><span class="span">1:48–1:55</span></div>
+<div class="cue" data-t="108"><span class="tm">1:48</span><span class="who w-pre">Voice-over</span><div class="bd">
+<p class="shot">Yellow end card: Vaakku. Two spoken yeses behind every deal. Gemini Live on Google Cloud.</p>
+<p class="vo">“Vaakku. Say it. Both agree. It's written.”</p>
+</div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="edit" style="background:var(--panel)">
+<div class="wrap">
+<h2>Editing rules: keep it honest</h2>
+<ul class="no">
+<li><b>Never shorten the gap</b> between a person's last word and the agent's first word. That pause is the response time judges will see.</li>
+<li><b>Tag every cut that skips waiting</b> with a small “time skipped” label, especially the commit wait in Scene 5 and the ledger answer in Scene 8.</li>
+<li><b>Don't dub or re-record</b> the agent or the traders. Subtitles only.</li>
+<li><b>Don't caption</b> “recognises voices”, “always under a second” or “processed in India”. None of these is true.</li>
+<li>If you show a figure, use a measured one: <b>median voice response 983 ms</b> in test runs with synthetic voices.</li>
+</ul>
+<h3 style="margin-top:22px">Time budget</h3>
+<div class="scroll"><table>
+<thead><tr><th>Scene</th><th style="text-align:right">Seconds</th><th>Live audio kept</th></tr></thead>
+<tbody>
+<tr><td>1 Hook</td><td class="n">6</td><td>none (voice-over)</td></tr>
+<tr><td>2 Consent</td><td class="n">10</td><td>two notices, cut short; two yeses</td></tr>
+<tr><td>3 Haggle</td><td class="n">18</td><td>all, uncut</td></tr>
+<tr><td>4 Interruption</td><td class="n">8</td><td>all, uncut</td></tr>
+<tr><td>5 Two yeses</td><td class="n">20</td><td>read-backs trimmed, both yeses</td></tr>
+<tr><td>6 Proof</td><td class="n">10</td><td>clip playback</td></tr>
+<tr><td>7 Over the limit</td><td class="n">28</td><td>offer, accept, owner prompt, yeses</td></tr>
+<tr><td>8 Ask the books</td><td class="n">8</td><td>none (voice-over)</td></tr>
+<tr><td>9 End card</td><td class="n">7</td><td>none (voice-over)</td></tr>
+<tr><th>Total</th><th style="text-align:right">115</th><th>1:55</th></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="misfire">
+<div class="wrap">
+<h2>Bad takes</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>What happens</th><th>Do this</th></tr></thead>
+<tbody>
+<tr><td>Agent stays silent after they agree</td><td>Wait 8 s, then the Buyer says <b>“Vaakku, deal pakka.”</b> If it's still silent, reset and take it again.</td></tr>
+<tr><td>A yes isn't taken</td><td>Repeat it once. If the Yes button appears, retake: a tap breaks the “nobody types” story.</td></tr>
+<tr><td>Wrong amount read back</td><td>Say no and the right amount, then keep rolling. If it runs too long, retake.</td></tr>
+<tr><td>Agent hears itself</td><td>Lower the phone's volume, move other speakers away, retake.</td></tr>
+<tr><td>A take already recorded a deal</td><td>Reset the books before the next take, or the balances on screen won't match the captions.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="after" style="background:var(--panel)">
+<div class="wrap">
+<h2>After filming</h2>
+<ul class="check">
+<li><input type="checkbox" id="a1"><label for="a1"><b>Let the gateway scale to zero</b><span class="cmd"><code>MIN_INSTANCES=0 VERIFIER_AGENT=... APPROVER_AGENT=... LEDGER_AGENT=... bash infra/deploy.sh</code><button type="button">Copy</button></span></label></li>
+<li><input type="checkbox" id="a2"><label for="a2"><b>Pause Cloud SQL</b> if nobody will test the live app<span class="cmd"><code>gcloud sql instances patch vaakku-db --activation-policy=NEVER --project=vaakku-f52264</code><button type="button">Copy</button></span></label></li>
+<li><input type="checkbox" id="a3"><label for="a3"><b>Check the edit runs 1:55</b> and that no sign-in code or phone notification appears in any frame.</label></li>
+</ul>
+<footer style="margin-top:24px">Source: docs/DEMO.md, docs/METRICS.md and db/seed.sql. Balances assume a fresh reset.</footer>
+</div>
+</section>
+
+<script>
+{
+const TOTAL=115;
+const scenes=[...document.querySelectorAll('.scene')];
+const strip=document.getElementById('strip'),head=document.getElementById('head');
+const kinds=['k4','k1','k2','k2','k1','k3','k3','k3','k4'];
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+scenes.forEach((s,i)=>{
+  const a=+s.dataset.from,b=+s.dataset.to;
+  const bt=document.createElement('button');bt.type='button';bt.className='seg '+kinds[i];bt.style.width=((b-a)/TOTAL*100)+'%';
+  const bb=document.createElement('b');bb.textContent=s.querySelector('h3').textContent;const sp=document.createElement('span');sp.textContent=fmt(a);
+  bt.append(bb,sp);bt.addEventListener('click',()=>s.scrollIntoView({behavior:'smooth'}));
+  strip.insertBefore(bt,head);
+});
+const segs=[...strip.querySelectorAll('.seg')],cues=[...document.querySelectorAll('.cue[data-t]')];
+const clk=document.getElementById('clk'),now=document.getElementById('now'),go=document.getElementById('go');
+let start=0,acc=0,timer=null;
+function paint(sec){
+  clk.textContent=fmt(sec);head.style.left=Math.min(100,sec/TOTAL*100)+'%';
+  const si=scenes.findIndex(s=>sec>=+s.dataset.from&&sec<+s.dataset.to);
+  segs.forEach((g,i)=>g.classList.toggle('on',i===si));
+  let ci=-1;cues.forEach((c,i)=>{if(+c.dataset.t<=sec)ci=i});
+  cues.forEach((c,i)=>c.classList.toggle('on',i===ci&&timer!==null));
+  now.textContent='';const b1=document.createElement('b');
+  if(si<0){b1.textContent=sec>=TOTAL?'Over 1:55: ':'Now: ';now.append(b1,sec>=TOTAL?'trim the edit.':'not started');return}
+  const nx=cues[ci+1],b2=document.createElement('b');b1.textContent='Now: ';b2.textContent=' · Next: ';
+  now.append(b1,scenes[si].querySelector('h3').textContent,b2,nx?(nx.querySelector('.tm').textContent+' '+nx.querySelector('.who').textContent):'end');
+}
+function tick(){paint(acc+(performance.now()-start)/1000)}
+go.addEventListener('click',()=>{
+  if(timer){acc+=(performance.now()-start)/1000;clearInterval(timer);timer=null;go.textContent='Resume';paint(acc)}
+  else{start=performance.now();timer=setInterval(tick,250);go.textContent='Pause'}
+});
+document.getElementById('rs').addEventListener('click',()=>{clearInterval(timer);timer=null;acc=0;go.textContent='Start';paint(0)});
+paint(0);
+for(const bt of document.querySelectorAll('.cmd button')){
+  bt.addEventListener('click',async e=>{e.preventDefault();const c=bt.previousElementSibling.textContent;
+    try{await navigator.clipboard.writeText(c);bt.textContent='Copied'}catch(_){bt.textContent='Select it'}
+    setTimeout(()=>bt.textContent='Copy',1500)});
+}
+for(const box of document.querySelectorAll('.check input')){
+  let v=null;try{v=localStorage.getItem('vaakku-video-'+box.id)}catch(_){}
+  box.checked=v==='1';box.closest('li').classList.toggle('done',box.checked);
+  box.addEventListener('change',()=>{box.closest('li').classList.toggle('done',box.checked);try{localStorage.setItem('vaakku-video-'+box.id,box.checked?'1':'0')}catch(_){}});
+}
+}
+</script>
+</body>
+</html>
